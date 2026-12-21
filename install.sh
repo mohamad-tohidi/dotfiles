@@ -18,12 +18,14 @@ SUDO=""
 [ "$(id -u)" -eq 0 ] || SUDO="sudo"
 
 if command -v apt-get >/dev/null 2>&1; then
+  echo "==> Installing packages"
   $SUDO apt-get update -y
   $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y \
     git curl tmux ripgrep fd-find unzip build-essential
   if command -v fdfind >/dev/null 2>&1 && ! command -v fd >/dev/null 2>&1; then
     $SUDO ln -sf "$(command -v fdfind)" /usr/local/bin/fd
   fi
+  echo "==> Installing Neovim"
   # Ubuntu's apt neovim is too old (needs >= 0.11 for vim.lsp.config)
   if ! command -v nvim >/dev/null 2>&1 || ! nvim --version |
     awk 'NR==1{split($2,v,"."); exit !((v[1]+0>0)||(v[2]+0>=11))}'; then
@@ -39,16 +41,17 @@ if command -v apt-get >/dev/null 2>&1; then
     $SUDO ln -sf /usr/local/nvim/bin/nvim /usr/local/bin/nvim
     rm -rf "$tmp"
   fi
+  echo "==> Installing fzf"
   # upstream fzf (apt version is too old for `eval "$(fzf --bash)"`)
   if ! command -v fzf >/dev/null 2>&1 || ! fzf --bash >/dev/null 2>&1; then
-    tag=$(curl -sI https://github.com/junegunn/fzf/releases/latest | tr -d '\r' | sed -n 's#.*/tag/\([^ ]*\)#\1#p' | head -1)
+    ver=0.76.0
     case "$(uname -m)" in
       x86_64) arch=amd64 ;;
       aarch64|arm64) arch=arm64 ;;
       *) echo "unsupported arch: $(uname -m)" >&2; exit 1 ;;
     esac
     tmp="$(mktemp -d)"
-    curl -fsSL "https://github.com/junegunn/fzf/releases/download/$tag/fzf-${tag#v}-linux_$arch.tar.gz" | tar -xz -C "$tmp"
+    curl -fsSL "https://github.com/junegunn/fzf/releases/download/v$ver/fzf-$ver-linux_$arch.tar.gz" | tar -xz -C "$tmp"
     $SUDO install -m 755 "$tmp/fzf" /usr/local/bin/fzf
     rm -rf "$tmp"
   fi
@@ -56,11 +59,14 @@ elif command -v brew >/dev/null 2>&1; then
   brew install git curl tmux neovim ripgrep fd fzf
 fi
 
+echo "==> Cloning dotfiles"
 if [ -d "$DIR/.git" ]; then
   git -C "$DIR" pull --ff-only
 else
   git clone "$REPO" "$DIR"
 fi
+
+echo "==> Linking configs"
 
 mkdir -p "$HOME/.config"
 if [ -e "$HOME/.config/nvim" ] && [ ! -L "$HOME/.config/nvim" ]; then
@@ -76,13 +82,19 @@ else
   rm -f "$HOME/.tmux-server"
 fi
 
-# shell config: c=clear alias + fzf Ctrl-R history
-BASHRC="$HOME/.bashrc"
-touch "$BASHRC"
-if ! grep -qF "$DIR/shell/bashrc" "$BASHRC"; then
-  printf '\n[ -f "%s/shell/bashrc" ] && . "%s/shell/bashrc"\n' "$DIR" "$DIR" >> "$BASHRC"
-fi
+# shell config: c=clear alias + fzf Ctrl-R history (bash and zsh)
+for rc in "$HOME/.bashrc" "$HOME/.zshrc"; do
+  case "$rc" in
+    *.bashrc) extra="bashrc" ;;
+    *.zshrc) extra="zshrc" ;;
+  esac
+  touch "$rc"
+  if ! grep -qF "$DIR/shell/$extra" "$rc"; then
+    printf '\n[ -f "%s/shell/%s" ] && . "%s/shell/%s"\n' "$DIR" "$extra" "$DIR" "$extra" >> "$rc"
+  fi
+done
 
+echo "==> Installing LazyVim plugins"
 # Pre-install LazyVim plugins so the first launch is ready
 nvim --headless "+Lazy! sync" +qa ||
   echo "warning: plugin install failed; run :Lazy sync inside nvim" >&2
