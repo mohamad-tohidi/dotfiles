@@ -1,0 +1,8 @@
+# Sourced from ~/.bashrc on servers (installed by install.sh)
+
+alias c='clear'
+
+# Ctrl+R fuzzy history (same as fzf on the laptop)
+if command -v fzf >/dev/null 2>&1; then
+  eval "$(fzf --bash)"
+fi
