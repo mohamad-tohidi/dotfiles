@@ -61,7 +61,12 @@ fi
 
 echo "==> Cloning dotfiles"
 if [ -d "$DIR/.git" ]; then
-  git -C "$DIR" pull --ff-only
+  if [ -n "$(git -C "$DIR" status --porcelain)" ]; then
+    echo "==> Local changes in $DIR, saving to git stash"
+    git -C "$DIR" stash push -u -m "install.sh $(date +%Y-%m-%d-%H%M%S)"
+  fi
+  git -C "$DIR" fetch origin
+  git -C "$DIR" reset --hard origin/main
 else
   git clone "$REPO" "$DIR"
 fi
