@@ -41,13 +41,14 @@ if command -v apt-get >/dev/null 2>&1; then
   fi
   # upstream fzf (apt version is too old for `eval "$(fzf --bash)"`)
   if ! command -v fzf >/dev/null 2>&1 || ! fzf --bash >/dev/null 2>&1; then
+    tag=$(curl -sI https://github.com/junegunn/fzf/releases/latest | tr -d '\r' | sed -n 's#.*/tag/\([^ ]*\)#\1#p' | head -1)
     case "$(uname -m)" in
-      x86_64) asset=fzf-linux_amd64.tar.gz ;;
-      aarch64|arm64) asset=fzf-linux_arm64.tar.gz ;;
+      x86_64) arch=amd64 ;;
+      aarch64|arm64) arch=arm64 ;;
       *) echo "unsupported arch: $(uname -m)" >&2; exit 1 ;;
     esac
     tmp="$(mktemp -d)"
-    curl -fsSL "https://github.com/junegunn/fzf/releases/latest/download/$asset" | tar -xz -C "$tmp"
+    curl -fsSL "https://github.com/junegunn/fzf/releases/download/$tag/fzf-${tag#v}-linux_$arch.tar.gz" | tar -xz -C "$tmp"
     $SUDO install -m 755 "$tmp/fzf" /usr/local/bin/fzf
     rm -rf "$tmp"
   fi
